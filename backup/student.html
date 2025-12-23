@@ -1,0 +1,732 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Student Exam</title>
+    <style>
+        * { margin: 0; padding: 0; box-sizing: border-box; }
+        body { 
+            font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif; 
+            overflow: hidden; 
+            height: 100vh;
+        }
+        
+        #login-screen, #paper-selection, #exam-screen { display: none; }
+        #login-screen.active, #paper-selection.active, #exam-screen.active { display: flex; }
+        
+        #login-screen, #paper-selection {
+            height: 100vh;
+            justify-content: center;
+            align-items: center;
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+        }
+        
+        .login-card {
+            background: white;
+            padding: 40px;
+            border-radius: 10px;
+            box-shadow: 0 10px 40px rgba(0,0,0,0.2);
+            width: 400px;
+        }
+        
+        .login-card h2 { color: #333; margin-bottom: 20px; }
+        
+        .form-group { margin-bottom: 20px; }
+        .form-group label { display: block; margin-bottom: 8px; color: #555; font-weight: 600; }
+        .form-group input { 
+            width: 100%; 
+            padding: 12px; 
+            border: 2px solid #ddd; 
+            border-radius: 6px; 
+            font-size: 16px;
+        }
+        .form-group input:focus { outline: none; border-color: #667eea; }
+        
+        .btn {
+            width: 100%;
+            padding: 12px;
+            border: none;
+            border-radius: 6px;
+            font-size: 16px;
+            font-weight: 600;
+            cursor: pointer;
+            transition: all 0.3s;
+        }
+        .btn-primary { background: #667eea; color: white; }
+        .btn-primary:hover { background: #5568d3; }
+        .btn-success { background: #28a745; color: white; margin-bottom: 10px; }
+        .btn-success:hover { background: #218838; }
+        
+        .error { color: #dc3545; margin-top: 10px; font-size: 14px; }
+        .info { color: #007bff; margin-top: 10px; font-size: 14px; }
+        
+        /* Exam Screen */
+        #exam-screen {
+            flex-direction: column;
+            height: 100vh;
+            background: #f5f5f5;
+        }
+        
+        .exam-header {
+            background: #2c3e50;
+            color: white;
+            padding: 15px 20px;
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+        }
+        
+        .timer {
+            font-size: 24px;
+            font-weight: bold;
+            color: #f39c12;
+        }
+        
+        .timer.warning { color: #e74c3c; animation: pulse 1s infinite; }
+        
+        @keyframes pulse {
+            0%, 100% { opacity: 1; }
+            50% { opacity: 0.6; }
+        }
+        
+        .exam-content {
+            display: flex;
+            flex: 1;
+            overflow: hidden;
+        }
+        
+        .paper-section {
+            width: 40%;
+            background: white;
+            overflow-y: auto;
+            padding: 20px;
+            border-right: 2px solid #ddd;
+        }
+        
+        .paper-section h2 {
+            margin-bottom: 15px;
+            color: #2c3e50;
+        }
+        
+        #paper-viewer-container {
+            margin-top: 10px;
+        }
+        
+        #paper-viewer {
+            width: 100%;
+            min-height: 700px;
+            border: 1px solid #ddd;
+            border-radius: 4px;
+            background: #f8f9fa;
+        }
+        
+        .code-section {
+            width: 60%;
+            display: flex;
+            flex-direction: column;
+            background: #1e1e1e;
+        }
+        
+        .question-tabs {
+            display: flex;
+            background: #2d2d30;
+            padding: 10px;
+            gap: 5px;
+        }
+        
+        .tab {
+            padding: 8px 16px;
+            background: #3e3e42;
+            color: #ccc;
+            border: none;
+            border-radius: 4px;
+            cursor: pointer;
+            font-size: 14px;
+        }
+        
+        .tab.active { background: #007acc; color: white; }
+        
+        .editor-container {
+            flex: 1;
+            display: flex;
+            flex-direction: column;
+            padding: 10px;
+        }
+        
+        .language-selector {
+            display: flex;
+            gap: 10px;
+            margin-bottom: 10px;
+        }
+        
+        .language-selector select {
+            padding: 6px 12px;
+            background: #3e3e42;
+            color: white;
+            border: 1px solid #555;
+            border-radius: 4px;
+            cursor: pointer;
+        }
+        
+        .code-editor {
+            flex: 1;
+            background: #1e1e1e;
+            color: #d4d4d4;
+            font-family: 'Consolas', 'Monaco', monospace;
+            font-size: 14px;
+            padding: 10px;
+            border: 1px solid #3e3e42;
+            border-radius: 4px;
+            resize: none;
+        }
+        
+        .controls {
+            display: flex;
+            gap: 10px;
+            margin-top: 10px;
+        }
+        
+        .controls button {
+            padding: 8px 16px;
+            border: none;
+            border-radius: 4px;
+            cursor: pointer;
+            font-weight: 600;
+        }
+        
+        .btn-run { background: #4caf50; color: white; }
+        .btn-submit { background: #2196f3; color: white; }
+        
+        .io-section {
+            display: flex;
+            gap: 10px;
+            margin-top: 10px;
+        }
+        
+        .io-panel {
+            flex: 1;
+            display: flex;
+            flex-direction: column;
+        }
+        
+        .io-panel label {
+            color: #d4d4d4;
+            margin-bottom: 5px;
+            font-size: 12px;
+        }
+        
+        .io-panel textarea {
+            flex: 1;
+            background: #252526;
+            color: #d4d4d4;
+            border: 1px solid #3e3e42;
+            border-radius: 4px;
+            padding: 8px;
+            font-family: 'Consolas', 'Monaco', monospace;
+            font-size: 13px;
+            resize: none;
+        }
+        
+        .waiting-screen {
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            height: 100vh;
+            background: #2c3e50;
+            color: white;
+            font-size: 24px;
+            flex-direction: column;
+        }
+        
+        .waiting-screen .spinner {
+            border: 4px solid #f3f3f3;
+            border-top: 4px solid #3498db;
+            border-radius: 50%;
+            width: 50px;
+            height: 50px;
+            animation: spin 1s linear infinite;
+            margin-bottom: 20px;
+        }
+        
+        @keyframes spin {
+            0% { transform: rotate(0deg); }
+            100% { transform: rotate(360deg); }
+        }
+        
+        .paper-content {
+            white-space: pre-wrap;
+            line-height: 1.6;
+            color: #333;
+        }
+        
+        .supplementary {
+            margin-top: 20px;
+            padding: 15px;
+            background: #e7f3ff;
+            border-left: 4px solid #2196f3;
+        }
+        
+        .supplementary h3 { color: #1976d2; margin-bottom: 10px; }
+    </style>
+</head>
+<body>
+    <!-- Login Screen -->
+    <div id="login-screen" class="active">
+        <div class="login-card">
+            <h2>Student Login</h2>
+            <div class="form-group">
+                <label>Enter Your Roll Number</label>
+                <input type="text" id="rollNumber" placeholder="e.g., 2021-CS-001" onkeypress="if(event.key==='Enter') studentLogin()">
+            </div>
+            <button class="btn btn-primary" onclick="studentLogin()">Login</button>
+            <div id="login-error" class="error"></div>
+        </div>
+    </div>
+
+    <!-- Paper Selection Screen -->
+    <div id="paper-selection">
+        <div class="login-card">
+            <h2>Select Your Paper</h2>
+            <p style="margin-bottom: 20px; color: #666;">Choose carefully - you cannot change your selection!</p>
+            <button class="btn btn-success" onclick="selectPaper('A')">📄 Paper A</button>
+            <button class="btn btn-success" onclick="selectPaper('B')">📄 Paper B</button>
+            <div id="selection-error" class="error"></div>
+        </div>
+    </div>
+
+    <!-- Waiting Screen -->
+    <div id="waiting-screen" class="waiting-screen" style="display: none;">
+        <div class="spinner"></div>
+        <div>Waiting for exam to start...</div>
+        <div style="font-size: 14px; margin-top: 10px; color: #bbb;">You will be notified when the teacher starts the exam</div>
+    </div>
+
+    <!-- Exam Screen -->
+    <div id="exam-screen">
+        <div class="exam-header">
+            <div>
+                <strong>Roll Number:</strong> <span id="student-roll"></span>
+                <span style="margin-left: 20px;"><strong>Paper:</strong> <span id="selected-paper"></span></span>
+            </div>
+            <div class="timer" id="timer">60:00</div>
+        </div>
+
+        <div class="exam-content">
+            <!-- Paper Section -->
+            <div class="paper-section">
+                <h2>📄 Exam Paper</h2>
+                <div id="paper-viewer-container">
+                    <iframe id="paper-viewer" style="width: 100%; min-height: 700px; border: 1px solid #ddd; border-radius: 4px; background: #fff;"></iframe>
+                    <div id="paper-fallback" style="display: none; padding: 20px; background: #fff3cd; border-radius: 4px; margin-top: 10px;">
+                        <strong>⚠️ Cannot display PDF in browser</strong><br>
+                        <a id="paper-download-link" href="#" download style="color: #007bff; text-decoration: underline;">Click here to download and open the paper</a>
+                    </div>
+                </div>
+                <div id="supplementary-section" style="display: none; margin-top: 20px;">
+                    <h3>📎 Supplementary Material</h3>
+                    <iframe id="supplementary-viewer" style="width: 100%; height: 300px; border: 1px solid #ddd; border-radius: 4px; background: #fff;"></iframe>
+                    <div id="supplementary-fallback" style="display: none; padding: 15px; background: #e7f3ff; border-radius: 4px; margin-top: 10px;">
+                        <a id="supplementary-download-link" href="#" download style="color: #007bff; text-decoration: underline;">Download supplementary material</a>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Code Section -->
+            <div class="code-section">
+                <div class="question-tabs" id="question-tabs"></div>
+                
+                <div class="editor-container">
+                    <div class="language-selector">
+                        <label style="color: #d4d4d4; margin-right: 10px;">Language:</label>
+                        <select id="language-select" onchange="changeLanguage()">
+                            <option value="cpp">C++</option>
+                            <option value="c">C</option>
+                            <option value="python">Python</option>
+                        </select>
+                    </div>
+                    
+                    <textarea class="code-editor" id="code-editor" spellcheck="false"></textarea>
+                    
+                    <div class="controls">
+                        <button class="btn-run" onclick="runCode()">▶ Run Code</button>
+                        <button class="btn-submit" onclick="submitCode()">💾 Save Progress</button>
+                    </div>
+                    
+                    <div class="io-section">
+                        <div class="io-panel">
+                            <label>Input:</label>
+                            <textarea id="input-area" rows="4"></textarea>
+                        </div>
+                        <div class="io-panel">
+                            <label>Output:</label>
+                            <textarea id="output-area" rows="4" readonly></textarea>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <script src="/socket.io/socket.io.js"></script>
+    <script>
+        const socket = io('http://localhost:3000');
+        
+        let rollNumber = '';
+        let selectedPaper = '';
+        let numQuestions = 3;
+        let currentQuestion = 0;
+        let codes = [];
+        let timeRemaining = 0;
+        let timerInterval;
+
+        // Templates for different languages
+        const codeTemplates = {
+            cpp: `#include <iostream>
+using namespace std;
+
+int main() {
+    // Write your code here
+    
+    return 0;
+}`,
+            c: `#include <stdio.h>
+
+int main() {
+    // Write your code here
+    
+    return 0;
+}`,
+            python: `# Write your code here
+
+`
+        };
+
+        // Student Login
+        async function studentLogin() {
+            rollNumber = document.getElementById('rollNumber').value.trim();
+            const errorEl = document.getElementById('login-error');
+            
+            if (!rollNumber) {
+                errorEl.textContent = 'Please enter your roll number';
+                return;
+            }
+
+            errorEl.textContent = 'Logging in...';
+            errorEl.className = 'info';
+
+            try {
+                console.log('Attempting login with roll number:', rollNumber);
+                
+                const res = await fetch('http://localhost:3000/api/student/login', {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({ rollNumber })
+                });
+
+                const data = await res.json();
+                console.log('Login response:', data);
+                
+                if (data.success) {
+                    errorEl.textContent = '';
+                    document.getElementById('login-screen').classList.remove('active');
+                    
+                    if (data.examStarted) {
+                        console.log('Exam already started, showing paper selection');
+                        document.getElementById('paper-selection').classList.add('active');
+                    } else {
+                        console.log('Exam not started, showing waiting screen');
+                        document.getElementById('waiting-screen').style.display = 'flex';
+                    }
+                } else {
+                    errorEl.textContent = data.message || 'Login failed';
+                    errorEl.className = 'error';
+                }
+            } catch (error) {
+                console.error('Login error:', error);
+                errorEl.textContent = 'Connection error: ' + error.message;
+                errorEl.className = 'error';
+            }
+        }
+
+        // Select Paper
+        async function selectPaper(paper) {
+            selectedPaper = paper;
+            console.log('Selecting paper:', paper);
+            
+            try {
+                const res = await fetch('http://localhost:3000/api/student/select-paper', {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({ rollNumber, paper })
+                });
+
+                const data = await res.json();
+                console.log('Paper selection response:', data);
+                
+                if (data.success) {
+                    console.log('✅ Paper selected successfully');
+                    console.log('Number of questions:', data.numQuestions);
+                    console.log('Time limit:', data.timeLimit, 'minutes');
+                    console.log('Paper file:', data.paperFile);
+                    
+                    numQuestions = data.numQuestions;
+                    timeRemaining = data.timeLimit * 60;
+                    
+                    console.log('Time remaining in seconds:', timeRemaining);
+                    
+                    // Initialize code storage
+                    codes = Array(numQuestions).fill(null).map(() => ({
+                        language: 'cpp',
+                        code: codeTemplates.cpp
+                    }));
+                    
+                    console.log('Code storage initialized for', numQuestions, 'questions');
+
+                    // Set up exam screen
+                    document.getElementById('paper-selection').classList.remove('active');
+                    document.getElementById('exam-screen').classList.add('active');
+                    document.getElementById('student-roll').textContent = rollNumber;
+                    document.getElementById('selected-paper').textContent = paper;
+                    
+                    // Display paper file
+                    if (data.paperFile) {
+                        const paperViewer = document.getElementById('paper-viewer');
+                        const paperUrl = 'http://localhost:3000' + data.paperFile.url;
+                        
+                        console.log('Loading paper:', paperUrl);
+                        
+                        if (data.paperFile.extension === '.pdf') {
+                            // Display PDF in iframe
+                            paperViewer.src = paperUrl;
+                            paperViewer.onload = function() {
+                                console.log('PDF loaded successfully');
+                            };
+                            paperViewer.onerror = function() {
+                                console.error('Failed to load PDF');
+                                document.getElementById('paper-fallback').style.display = 'block';
+                            };
+                        } else if (data.paperFile.extension === '.docx') {
+                            // For DOCX, show download link
+                            paperViewer.style.display = 'none';
+                            const fallback = document.getElementById('paper-fallback');
+                            fallback.style.display = 'block';
+                            fallback.innerHTML = `
+                                <strong>📄 Word Document Detected</strong><br>
+                                <p style="margin: 10px 0;">Filename: <strong>${data.paperFile.filename}</strong></p>
+                                <a href="${paperUrl}" download="${data.paperFile.filename}" style="background: #007bff; color: white; padding: 10px 20px; border-radius: 4px; text-decoration: none; display: inline-block;">📥 Download Paper</a>
+                                <p style="margin-top: 10px; font-size: 12px; color: #666;">Open the downloaded file in Microsoft Word to view the questions.</p>
+                            `;
+                        }
+                    } else {
+                        console.error('No paper file received');
+                        document.getElementById('paper-fallback').innerHTML = '<strong style="color: red;">❌ Paper not available. Please contact the teacher.</strong>';
+                        document.getElementById('paper-fallback').style.display = 'block';
+                    }
+                    
+                    // Display supplementary file
+                    if (data.supplementaryFile) {
+                        document.getElementById('supplementary-section').style.display = 'block';
+                        const suppViewer = document.getElementById('supplementary-viewer');
+                        const suppUrl = 'http://localhost:3000' + data.supplementaryFile.url;
+                        
+                        if (data.supplementaryFile.extension === '.pdf') {
+                            suppViewer.src = suppUrl;
+                        } else if (data.supplementaryFile.extension === '.docx') {
+                            suppViewer.style.display = 'none';
+                            const fallback = document.getElementById('supplementary-fallback');
+                            fallback.style.display = 'block';
+                            fallback.innerHTML = `
+                                <a href="${suppUrl}" download="${data.supplementaryFile.filename}" style="background: #17a2b8; color: white; padding: 8px 16px; border-radius: 4px; text-decoration: none; display: inline-block;">📥 Download Supplementary Material</a>
+                            `;
+                        }
+                    }
+
+                    // Create question tabs
+                    const tabsContainer = document.getElementById('question-tabs');
+                    tabsContainer.innerHTML = '';
+                    for (let i = 0; i < numQuestions; i++) {
+                        const tab = document.createElement('button');
+                        tab.className = 'tab' + (i === 0 ? ' active' : '');
+                        tab.textContent = `Q${i + 1}`;
+                        tab.onclick = () => switchQuestion(i);
+                        tabsContainer.appendChild(tab);
+                    }
+
+                    console.log('Loading first question...');
+                    loadQuestion(0);
+                    
+                    console.log('Starting timer...');
+                    startTimer();
+                    
+                    console.log('✅ Exam screen setup complete');
+                } else {
+                    console.error('❌ Paper selection failed:', data.message);
+                    document.getElementById('selection-error').textContent = 'Failed to load paper: ' + (data.message || 'Unknown error');
+                }
+            } catch (error) {
+                console.error('Paper selection error:', error);
+                document.getElementById('selection-error').textContent = 'Error: ' + error.message;
+            }
+        }
+
+        function switchQuestion(index) {
+            // Save current code
+            codes[currentQuestion].code = document.getElementById('code-editor').value;
+            
+            // Switch to new question
+            currentQuestion = index;
+            loadQuestion(index);
+            
+            // Update tabs
+            document.querySelectorAll('.tab').forEach((tab, i) => {
+                tab.classList.toggle('active', i === index);
+            });
+        }
+
+        function loadQuestion(index) {
+            console.log('Loading question', index + 1);
+            const code = codes[index];
+            console.log('Code for Q' + (index + 1) + ':', code);
+            
+            document.getElementById('language-select').value = code.language;
+            document.getElementById('code-editor').value = code.code;
+            document.getElementById('input-area').value = '';
+            document.getElementById('output-area').value = '';
+            
+            console.log('Question', index + 1, 'loaded with', code.language);
+        }
+
+        function changeLanguage() {
+            const lang = document.getElementById('language-select').value;
+            codes[currentQuestion].language = lang;
+            
+            const currentCode = document.getElementById('code-editor').value.trim();
+            if (!currentCode || Object.values(codeTemplates).some(t => t === currentCode)) {
+                document.getElementById('code-editor').value = codeTemplates[lang];
+                codes[currentQuestion].code = codeTemplates[lang];
+            }
+        }
+
+        async function runCode() {
+            codes[currentQuestion].code = document.getElementById('code-editor').value;
+            const language = codes[currentQuestion].language;
+            const code = codes[currentQuestion].code;
+            const input = document.getElementById('input-area').value;
+
+            document.getElementById('output-area').value = 'Running...';
+
+            try {
+                const res = await fetch('http://localhost:3000/api/execute', {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({ language, code, input })
+                });
+
+                const data = await res.json();
+                document.getElementById('output-area').value = data.output || 'No output';
+            } catch (error) {
+                document.getElementById('output-area').value = 'Error: ' + error.message;
+            }
+        }
+
+        async function submitCode() {
+            codes[currentQuestion].code = document.getElementById('code-editor').value;
+            
+            try {
+                await fetch('http://localhost:3000/api/submit', {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({ rollNumber, codes })
+                });
+
+                alert('✅ Progress saved successfully!');
+            } catch (error) {
+                alert('❌ Failed to save: ' + error.message);
+            }
+        }
+
+        function startTimer() {
+            console.log('Starting timer with', timeRemaining, 'seconds');
+            updateTimerDisplay();
+            
+            timerInterval = setInterval(() => {
+                timeRemaining--;
+                updateTimerDisplay();
+                
+                // Auto-save every 30 seconds
+                if (timeRemaining % 30 === 0) {
+                    codes[currentQuestion].code = document.getElementById('code-editor').value;
+                    submitCode();
+                }
+                
+                if (timeRemaining <= 0) {
+                    clearInterval(timerInterval);
+                    codes[currentQuestion].code = document.getElementById('code-editor').value;
+                    submitCode();
+                    alert('⏰ Time is up! Your work has been submitted.');
+                }
+            }, 1000);
+        }
+
+        function updateTimerDisplay() {
+            const minutes = Math.floor(timeRemaining / 60);
+            const seconds = timeRemaining % 60;
+            const display = `${minutes.toString().padStart(2, '0')}:${seconds.toString().padStart(2, '0')}`;
+            const timerEl = document.getElementById('timer');
+            
+            if (timerEl) {
+                timerEl.textContent = display;
+                
+                // Warning color when 5 minutes or less
+                if (timeRemaining <= 300 && timeRemaining > 0) {
+                    timerEl.classList.add('warning');
+                } else {
+                    timerEl.classList.remove('warning');
+                }
+            } else {
+                console.error('Timer element not found');
+            }
+        }
+
+        // Socket events
+        socket.on('connect', () => {
+            console.log('Connected to server');
+        });
+
+        socket.on('examStarted', (data) => {
+            console.log('Exam started event received');
+            if (document.getElementById('waiting-screen').style.display === 'flex') {
+                document.getElementById('waiting-screen').style.display = 'none';
+                document.getElementById('paper-selection').classList.add('active');
+            }
+        });
+
+        socket.on('examStopped', () => {
+            console.log('Exam stopped event received');
+            clearInterval(timerInterval);
+            alert('📢 Exam has ended. Your work has been submitted. Thank you!');
+            window.location.reload();
+        });
+
+        socket.on('timeUpdate', (data) => {
+            if (data.rollNumber === rollNumber) {
+                console.log('Time updated:', data.newTime, 'minutes');
+                timeRemaining = data.newTime * 60;
+                updateTimerDisplay();
+            }
+        });
+
+        // Prevent shortcuts and context menu
+        document.addEventListener('contextmenu', e => e.preventDefault());
+        document.addEventListener('keydown', e => {
+            if (e.ctrlKey && (e.key === 'w' || e.key === 'q' || e.key === 'r')) {
+                e.preventDefault();
+            }
+            if (e.altKey && e.key === 'F4') {
+                e.preventDefault();
+            }
+        });
+    </script>
+</body>
+</html>

@@ -1,0 +1,399 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Teacher Dashboard</title>
+    <style>
+        * { margin: 0; padding: 0; box-sizing: border-box; }
+        body { font-family: Arial, sans-serif; background: #f0f2f5; }
+        .container { max-width: 1200px; margin: 20px auto; padding: 20px; }
+        .card { background: white; border-radius: 8px; padding: 20px; margin-bottom: 20px; box-shadow: 0 2px 4px rgba(0,0,0,0.1); }
+        h1, h2 { color: #1a73e8; margin-bottom: 15px; }
+        .form-group { margin-bottom: 15px; }
+        label { display: block; margin-bottom: 5px; font-weight: 600; color: #333; }
+        input[type="text"], input[type="number"], input[type="file"] {
+            width: 100%; padding: 10px; border: 1px solid #ddd; border-radius: 4px; font-size: 14px;
+        }
+        button { background: #1a73e8; color: white; border: none; padding: 10px 20px; border-radius: 4px; cursor: pointer; font-size: 14px; margin-right: 10px; }
+        button:hover { background: #1557b0; }
+        button.danger { background: #dc3545; }
+        button.danger:hover { background: #c82333; }
+        button.success { background: #28a745; }
+        button.success:hover { background: #218838; }
+        .student-list { max-height: 300px; overflow-y: auto; }
+        .student-item { display: flex; justify-content: space-between; align-items: center; padding: 10px; border-bottom: 1px solid #eee; }
+        .status { padding: 4px 8px; border-radius: 4px; font-size: 12px; margin-left: 10px; }
+        .status.online { background: #d4edda; color: #155724; }
+        .status.offline { background: #f8d7da; color: #721c24; }
+        .status.completed { background: #cce5ff; color: #004085; font-weight: bold; }
+        .time-adjust { display: flex; gap: 5px; align-items: center; }
+        .time-adjust input { width: 80px; }
+        .time-adjust button { margin: 0; padding: 6px 12px; font-size: 12px; }
+        .network-info { background: #e7f3ff; padding: 15px; border-radius: 4px; margin-bottom: 15px; font-size: 14px; }
+        .status-box { padding: 12px; border-radius: 4px; margin-top: 10px; font-weight: 600; }
+        .status-box.success { background: #d4edda; color: #155724; }
+        .status-box.info { background: #d1ecf1; color: #0c5460; }
+        .status-box.warning { background: #fff3cd; color: #856404; }
+    </style>
+</head>
+<body>
+    <div class="container">
+        <h1>Exam Management Dashboard</h1>
+        
+        <div class="network-info">
+            <strong>🌐 Local IP Address:</strong> <span id="local-ip">Loading...</span><br>
+            <small>Share this IP with students: http://[IP]:3000/student.html</small>
+        </div>
+
+        <div class="card">
+            <h2>Exam Information</h2>
+            <div class="form-group">
+                <label>Exam Name</label>
+                <input type="text" id="examName" placeholder="e.g., Midterm Programming Exam" onchange="autoSaveConfig()">
+            </div>
+            <div class="form-group">
+                <label>Exam Time (minutes)</label>
+                <input type="number" id="examTime" value="60" min="1" onchange="autoSaveConfig()">
+            </div>
+            <div class="form-group">
+                <label>Number of Questions</label>
+                <input type="number" id="numQuestions" value="3" min="1" max="10" onchange="autoSaveConfig()">
+            </div>
+            <div id="config-status"></div>
+        </div>
+
+        <div class="card">
+            <h2>Upload Papers</h2>
+            <div class="form-group">
+                <label>Paper A (PDF/DOCX)</label>
+                <input type="file" id="paperA" accept=".pdf,.docx" onchange="uploadPaper('A')">
+                <div id="paperA-status"></div>
+            </div>
+            <div class="form-group">
+                <label>Paper B (PDF/DOCX)</label>
+                <input type="file" id="paperB" accept=".pdf,.docx" onchange="uploadPaper('B')">
+                <div id="paperB-status"></div>
+            </div>
+            <div class="form-group">
+                <label>Supplementary Material (Optional)</label>
+                <input type="file" id="supplementary" accept=".pdf,.docx" onchange="uploadSupplementary()">
+                <div id="supplementary-status"></div>
+            </div>
+        </div>
+
+        <div class="card">
+            <h2>Upload Students</h2>
+            <div class="form-group">
+                <label>Excel File with Roll Numbers</label>
+                <input type="file" id="studentsFile" accept=".xlsx,.xls" onchange="uploadStudents()">
+                <small>Excel format: First column should have "Roll Number" header, then list roll numbers below</small>
+                <div id="students-status"></div>
+            </div>
+        </div>
+
+        <div class="card">
+            <h2>Student Management</h2>
+            <div class="student-list" id="studentList">
+                <p style="color: #666;">No students loaded yet. Upload Excel file above.</p>
+            </div>
+        </div>
+
+        <div class="card">
+            <h2>Exam Control</h2>
+            <button class="success" onclick="startExam()">🚀 Start Exam</button>
+            <button class="danger" onclick="stopExam()">🛑 Stop Exam</button>
+            <div id="exam-status" style="margin-top: 15px; font-weight: 600; font-size: 16px;"></div>
+        </div>
+    </div>
+
+    <script src="/socket.io/socket.io.js"></script>
+    <script>
+        const socket = io('http://localhost:3000');
+        let students = [];
+        let configTimeout;
+
+        window.onload = function() {
+            loadStatus();
+            getLocalIP();
+        };
+
+        async function getLocalIP() {
+            try {
+                const res = await fetch('https://api.ipify.org?format=json');
+                const data = await res.json();
+                document.getElementById('local-ip').textContent = data.ip + ':3000';
+            } catch {
+                document.getElementById('local-ip').textContent = 'localhost:3000 (use ipconfig to find your local IP)';
+            }
+        }
+
+        function autoSaveConfig() {
+            clearTimeout(configTimeout);
+            
+            const statusEl = document.getElementById('config-status');
+            statusEl.className = 'status-box info';
+            statusEl.textContent = '💾 Saving...';
+            statusEl.style.display = 'block';
+            
+            configTimeout = setTimeout(async () => {
+                const examName = document.getElementById('examName').value;
+                const examTime = parseInt(document.getElementById('examTime').value);
+                const numQuestions = parseInt(document.getElementById('numQuestions').value);
+                
+                try {
+                    const res = await fetch('http://localhost:3000/api/exam/config', {
+                        method: 'POST',
+                        headers: { 'Content-Type': 'application/json' },
+                        body: JSON.stringify({ examName, examTime, numQuestions })
+                    });
+                    
+                    const data = await res.json();
+                    if (data.success) {
+                        statusEl.className = 'status-box success';
+                        statusEl.innerHTML = `
+                            ✅ Configuration Saved<br>
+                            ${examName ? `<strong>Exam:</strong> ${examName}<br>` : ''}
+                            <strong>Time:</strong> ${examTime} minutes<br>
+                            <strong>Questions:</strong> ${numQuestions}
+                        `;
+                        setTimeout(() => { statusEl.style.display = 'none'; }, 3000);
+                    }
+                } catch (error) {
+                    statusEl.className = 'status-box warning';
+                    statusEl.textContent = '❌ Failed to save: ' + error.message;
+                }
+            }, 1000);
+        }
+
+        async function uploadPaper(type) {
+            const fileInput = document.getElementById(`paper${type}`);
+            const file = fileInput.files[0];
+            if (!file) return;
+
+            const statusEl = document.getElementById(`paper${type}-status`);
+            statusEl.className = 'status-box info';
+            statusEl.textContent = '⏳ Uploading ' + file.name + '...';
+            statusEl.style.display = 'block';
+
+            const formData = new FormData();
+            formData.append('file', file);
+            formData.append('type', type);
+            
+            try {
+                console.log('Uploading paper', type, '- File:', file.name);
+                
+                const res = await fetch('http://localhost:3000/api/upload/paper', { 
+                    method: 'POST', 
+                    body: formData 
+                });
+                
+                if (!res.ok) {
+                    throw new Error(`HTTP error! status: ${res.status}`);
+                }
+                
+                const data = await res.json();
+                console.log('Upload response:', data);
+                
+                if (data.success) {
+                    statusEl.className = 'status-box success';
+                    statusEl.textContent = `✅ Paper ${type} uploaded: ${data.filename}`;
+                } else {
+                    statusEl.className = 'status-box warning';
+                    statusEl.textContent = '❌ Upload failed: ' + (data.message || 'Unknown error');
+                }
+            } catch (error) {
+                console.error('Upload error:', error);
+                statusEl.className = 'status-box warning';
+                statusEl.textContent = '❌ Connection error: ' + error.message + ' - Make sure the app is running!';
+            }
+        }
+
+        async function uploadSupplementary() {
+            const fileInput = document.getElementById('supplementary');
+            const file = fileInput.files[0];
+            if (!file) return;
+
+            const statusEl = document.getElementById('supplementary-status');
+            statusEl.className = 'status-box info';
+            statusEl.textContent = '⏳ Uploading ' + file.name + '...';
+            statusEl.style.display = 'block';
+
+            const formData = new FormData();
+            formData.append('file', file);
+            
+            try {
+                console.log('Uploading supplementary - File:', file.name);
+                
+                const res = await fetch('http://localhost:3000/api/upload/supplementary', { 
+                    method: 'POST', 
+                    body: formData 
+                });
+                
+                if (!res.ok) {
+                    throw new Error(`HTTP error! status: ${res.status}`);
+                }
+                
+                const data = await res.json();
+                console.log('Upload response:', data);
+                
+                if (data.success) {
+                    statusEl.className = 'status-box success';
+                    statusEl.textContent = `✅ Supplementary uploaded: ${data.filename}`;
+                } else {
+                    statusEl.className = 'status-box warning';
+                    statusEl.textContent = '❌ Upload failed: ' + (data.message || 'Unknown error');
+                }
+            } catch (error) {
+                console.error('Upload error:', error);
+                statusEl.className = 'status-box warning';
+                statusEl.textContent = '❌ Connection error: ' + error.message + ' - Make sure the app is running!';
+            }
+        }
+
+        async function uploadStudents() {
+            const fileInput = document.getElementById('studentsFile');
+            const file = fileInput.files[0];
+            if (!file) return;
+
+            const statusEl = document.getElementById('students-status');
+            statusEl.className = 'status-box info';
+            statusEl.textContent = '⏳ Uploading and processing ' + file.name + '...';
+            statusEl.style.display = 'block';
+
+            const formData = new FormData();
+            formData.append('file', file);
+            
+            try {
+                console.log('Uploading students Excel - File:', file.name);
+                
+                const res = await fetch('http://localhost:3000/api/upload/students', { 
+                    method: 'POST', 
+                    body: formData 
+                });
+                
+                if (!res.ok) {
+                    throw new Error(`HTTP error! status: ${res.status}`);
+                }
+                
+                const data = await res.json();
+                console.log('Upload response:', data);
+                
+                if (data.success) {
+                    statusEl.className = 'status-box success';
+                    statusEl.textContent = `✅ ${data.count} students loaded successfully!`;
+                    setTimeout(() => loadStatus(), 500);
+                } else {
+                    statusEl.className = 'status-box warning';
+                    statusEl.textContent = '❌ Upload failed: ' + (data.message || 'Unknown error');
+                }
+            } catch (error) {
+                console.error('Upload error:', error);
+                statusEl.className = 'status-box warning';
+                statusEl.textContent = '❌ Connection error: ' + error.message + ' - Make sure the app is running!';
+            }
+        }
+
+        async function adjustTime(rollNumber, adjustment) {
+            try {
+                const res = await fetch('http://localhost:3000/api/student/time', {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({ rollNumber, adjustment })
+                });
+                
+                const data = await res.json();
+                if (data.success) {
+                    setTimeout(() => loadStatus(), 200);
+                }
+            } catch (error) {
+                console.error('Time adjustment error:', error);
+            }
+        }
+
+        async function loadStatus() {
+            try {
+                const res = await fetch('http://localhost:3000/api/status');
+                const data = await res.json();
+                students = data.students;
+                
+                const listEl = document.getElementById('studentList');
+                if (students.length === 0) {
+                    listEl.innerHTML = '<p style="color: #666;">No students loaded yet. Upload Excel file above.</p>';
+                } else {
+                    listEl.innerHTML = students.map(s => `
+                        <div class="student-item">
+                            <div>
+                                <strong>${s.rollNumber}</strong>
+                                <span class="status ${s.loggedIn ? 'online' : 'offline'}">
+                                    ${s.loggedIn ? '🟢 Online' : '⚫ Offline'}
+                                </span>
+                                ${s.selectedPaper ? `<span style="margin-left: 10px; font-weight: 600;">📄 Paper ${s.selectedPaper}</span>` : ''}
+                            </div>
+                            <div class="time-adjust">
+                                <button onclick="adjustTime('${s.rollNumber}', -5)">-5 min</button>
+                                <button onclick="adjustTime('${s.rollNumber}', 5)">+5 min</button>
+                            </div>
+                        </div>
+                    `).join('');
+                }
+
+                const examStatusEl = document.getElementById('exam-status');
+                if (data.examStarted) {
+                    examStatusEl.style.color = '#28a745';
+                    examStatusEl.textContent = '✅ Exam is currently running';
+                } else {
+                    examStatusEl.style.color = '#dc3545';
+                    examStatusEl.textContent = '⏸️ Exam not started yet';
+                }
+            } catch (error) {
+                console.error('Failed to load status:', error);
+            }
+        }
+
+        async function startExam() {
+            if (!confirm('Are you sure you want to start the exam? All logged-in students will be able to select papers.')) return;
+            
+            try {
+                const res = await fetch('http://localhost:3000/api/exam/start', { method: 'POST' });
+                const data = await res.json();
+                
+                if (data.success) {
+                    alert('✅ Exam started! Students can now select papers.');
+                    loadStatus();
+                }
+            } catch (error) {
+                alert('❌ Failed to start exam: ' + error.message);
+            }
+        }
+
+        async function stopExam() {
+            if (!confirm('Are you sure you want to stop the exam? This will collect all submissions and log out all students.')) return;
+            
+            try {
+                const res = await fetch('http://localhost:3000/api/exam/stop', { method: 'POST' });
+                const data = await res.json();
+                
+                if (data.success) {
+                    alert('✅ Exam stopped!\n\nSubmissions saved to: ' + data.zipPath);
+                    loadStatus();
+                }
+            } catch (error) {
+                alert('❌ Failed to stop exam: ' + error.message);
+            }
+        }
+
+        // Auto-refresh student list every 5 seconds
+        setInterval(loadStatus, 5000);
+
+        // Socket.IO events
+        socket.on('connect', () => {
+            console.log('Connected to server');
+        });
+
+        socket.on('disconnect', () => {
+            console.log('Disconnected from server');
+        });
+    </script>
+</body>
+</html>
